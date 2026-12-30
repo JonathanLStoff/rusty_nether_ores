@@ -6,5 +6,17 @@
   "original_id": "nether_ores",
   "original_display_name": "Rusty Nether Ores",
   "human_approved_at": "2026-12-28",
-  "standalone_repo": "https://github.com/JonathanLStoff/rusty_nether_ores"
+  "standalone_repo": "https://github.com/JonathanLStoff/rusty_nether_ores",
+  "contributors": [
+    {
+      "name": "Jonathan Stoff",
+      "login": "JonathanLStoff",
+      "id": 94483749
+    },
+    {
+      "name": "Taylor Gratzer",
+      "login": "Nickardson",
+      "id": 1232124
+    }
+  ]
 }

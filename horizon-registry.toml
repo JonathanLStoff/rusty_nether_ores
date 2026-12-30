@@ -8,5 +8,5 @@ description = """
 
 Rust port of **Nether Ores** for the Horizon engine.
 """
-authors = ["Rekkit Contributors"]
+authors = ["Jonathan Stoff (@JonathanLStoff)", "Taylor Gratzer (@Nickardson)", "Rekkit Contributors"]
 license = "MIT"

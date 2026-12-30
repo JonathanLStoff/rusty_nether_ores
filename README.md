@@ -17,6 +17,13 @@ make hooks-cargo MOD=rusty_nether_ores ARGS="test"
 python scripts/package_hooks.py rusty_nether_ores
 ```
 
+## Contributors
+
+- **Jonathan Stoff** ([@JonathanLStoff](https://github.com/JonathanLStoff))
+- **Taylor Gratzer** ([@Nickardson](https://github.com/Nickardson))
+
+Built as part of [`JonathanLStoff/rekkit`](https://github.com/JonathanLStoff/rekkit). See [CONTRIBUTORS.md](CONTRIBUTORS.md) for full credits.
+
 ## License
 
 Distributed under `MIT`. See [LICENSE](LICENSE).
