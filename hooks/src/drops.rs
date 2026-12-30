@@ -1,18 +1,12 @@
-//! What the ores drop when mined.
-//!
-//! The loot tables give the five vanilla materials. An ore whose material is another mod's has a
-//! table that drops the ore block, and `block_drops` swaps the item in when that mod is here.
-
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mod_api::*;
 use rekkit_hooks::game::{known_key, remember};
 
-/// An ore with a drop item (`Ores`: its drop item, drop count and experience).
 struct Ore {
     name: &'static str,
-    /// The items it may drop, first choice first. Empty when no ported mod has one.
+
     items: &'static [&'static str],
     drop_count: i32,
     exp: i32,
@@ -61,12 +55,10 @@ impl Ore {
         format!("{}:nether_{}_ore", nether::MOD_ID, self.name)
     }
 
-    /// The first of its items whose mod is loaded (`Ores#setDropItem`).
     fn item(&self, loaded: impl Fn(&str) -> bool) -> Option<&'static str> {
         self.items.iter().copied().find(|id| loaded(namespace(id)))
     }
 
-    /// Whether the loot table already drops the item.
     fn in_loot_table(&self) -> bool {
         self.items.iter().any(|id| namespace(id) == "minecraft")
     }
@@ -76,7 +68,6 @@ fn namespace(id: &str) -> &str {
     id.split_once(':').map_or("minecraft", |(mod_id, _)| mod_id)
 }
 
-/// `BlockNetherOres#quantityDropped`. `next(n)` draws 0 to n - 1.
 fn quantity(drop_count: i32, fortune: i32, mut next: impl FnMut(i32) -> i32) -> i32 {
     if drop_count <= 1 {
         return 1;
@@ -89,17 +80,15 @@ fn quantity(drop_count: i32, fortune: i32, mut next: impl FnMut(i32) -> i32) -> 
     next(drop_count * rolls) + rolls
 }
 
-/// `BlockNetherOres#getExpDrop`, for an ore whose drop is an item. `next(n)` draws 0 to n - 1.
 fn experience(drop_count: i32, exp: i32, mut next: impl FnMut(i32) -> i32) -> i32 {
     if drop_count <= 1 {
         return 0;
     }
-    // From `exp` to twice it and one more, both included.
+
     let base = next(exp + 2) + exp;
     base + if exp > 1 { next(exp) } else { 0 }
 }
 
-/// The ores' own random: both hooks get a level they can only read, without its random.
 static RANDOM: Mutex<Option<LegacyRandom>> = Mutex::new(None);
 
 fn with_random<T>(draw: impl FnOnce(&mut dyn FnMut(i32) -> i32) -> T) -> T {
@@ -113,7 +102,6 @@ fn with_random<T>(draw: impl FnOnce(&mut dyn FnMut(i32) -> i32) -> T) -> T {
     draw(&mut |bound| random.next_int_bound(bound).unwrap_or(0))
 }
 
-/// The experience of an ore whose drop is an item. The engine gives none with Silk Touch.
 struct Experience {
     drop_count: i32,
     exp: i32,
@@ -130,7 +118,7 @@ impl BlockPart for Experience {
 
 pub fn register(r: &mut dyn Registrar, ctx: &RegistrationContext) {
     for ore in &ORES {
-        // A key asked for an item no mod has would refuse this whole mod, so ask by loaded mod.
+
         let Some(item) = ore.item(|id| id == "minecraft" || ctx.mods().get(id).is_some()) else {
             continue;
         };
@@ -152,11 +140,6 @@ pub fn register(r: &mut dyn Registrar, ctx: &RegistrationContext) {
     }
 }
 
-/// Swaps the ore block for its item (`BlockNetherOres#getDrops`).
-///
-/// An explosion comes here with no tool and without its power. The loot table has already kept
-/// the ore with a chance of 1 / power, so its items survive or go together, where the original
-/// rolled for each.
 pub fn block_drops(level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
     let Some(ore) = level
         .state_block(event.state)
@@ -169,7 +152,7 @@ pub fn block_drops(level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Fl
     if ore.in_loot_table() {
         return Flow::Continue;
     }
-    // Only items whose mod is loaded were remembered.
+
     let item = ore.items.iter().find_map(|id| known_key(id));
     let (Some(item), Some(block)) = (item, known_key(&ore.block())) else {
         return Flow::Continue;
@@ -205,7 +188,6 @@ mod tests {
         ORES.iter().find(|ore| ore.name == name).unwrap()
     }
 
-    /// Every result `roll` can give: it is run again for each value of each draw.
     fn outcomes(roll: impl Fn(&mut dyn FnMut(i32) -> i32) -> i32) -> Vec<i32> {
         let mut found = Vec::new();
         let mut pending = vec![Vec::new()];

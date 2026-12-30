@@ -1,11 +1,3 @@
-//! What an ore sets off when it goes: the ores around it are armed and zombified piglins turn on
-//! the miner. Also frees the hellfish of a removed hellfish netherrack.
-//!
-//! How an ore went is told apart by position: the block parts note what a player or an explosion
-//! is about to remove, and `block_changed` takes an ore that went without a note as removed by
-//! something else. That hook can only read the world, so its work waits for the end of its level's
-//! tick: an entity can only be made in the level the server ticks now.
-
 use crate::settings::{EXPLOSION_CHANCE, EXPLOSION_CHANCE_OF, PIGLIN_RANGE};
 use crate::{armed_ore, hellfish};
 use mod_api::*;
@@ -14,18 +6,15 @@ use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 type Pos = [i32; 3];
 
-/// Other blocks that act as nether ores, vanilla's quartz ore among them.
 const TAG: &str = "rusty_nether_ores:acts_as_nether_ore";
 const HELLFISH_NETHERRACK: &str = "rusty_nether_ores:hellfish_netherrack";
 const PIGLIN: &str = "minecraft:zombified_piglin";
 const FUSE_SOUND: &str = "minecraft:entity.tnt.primed";
 
-/// How far a piglin that no miner angered looks for a player.
 const SIGHT_RANGE: f64 = 16.0;
-/// The most positions of each kind kept for one level between two of its ticks, as many as one `/fill` changes.
+
 const QUEUE_KEPT: usize = 32_768;
 
-/// The mod's ores: `rusty_nether_ores:nether_<name>_ore`.
 const ORES: [&str; 32] = [
     "adamantium",
     "amber",
@@ -61,9 +50,6 @@ const ORES: [&str; 32] = [
     "uranium",
 ];
 
-// ---- the rules -------------------------------------------------------------
-
-/// How an ore went.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Cause {
     Player {
@@ -71,7 +57,7 @@ enum Cause {
         fortune: u32,
     },
     Explosion,
-    /// A command, a piston, a machine.
+
     Other,
 }
 
@@ -79,19 +65,17 @@ enum Cause {
 enum Anger {
     Calm,
     AtMiner,
-    /// At the nearest player each piglin sees.
+
     AtNearest,
 }
 
-/// What an ore that went sets off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Effects {
-    /// How many times each neighbour may be armed.
+
     checks: i32,
     anger: Anger,
 }
 
-/// The table of the spec's "Ore break order". `next` draws from 0 to its bound, not included.
 fn ore_gone(cause: Cause, next: impl FnOnce(i32) -> i32) -> Effects {
     let (checks, anger) = match cause {
         Cause::Player {
@@ -105,7 +89,6 @@ fn ore_gone(cause: Cause, next: impl FnOnce(i32) -> i32) -> Effects {
     Effects { checks, anger }
 }
 
-/// The 26 blocks around `pos`.
 fn neighbours(pos: Pos) -> impl Iterator<Item = Pos> {
     (0..27).filter(|i| *i != 13).map(move |i| {
         [
@@ -116,12 +99,10 @@ fn neighbours(pos: Pos) -> impl Iterator<Item = Pos> {
     })
 }
 
-/// Whether a neighbouring ore is armed, for a draw below [`EXPLOSION_CHANCE_OF`].
 fn arms(draw: i32) -> bool {
     draw < EXPLOSION_CHANCE as i32
 }
 
-/// The box around the block at `pos` in which piglins turn angry.
 fn anger_box(pos: Pos) -> [[f64; 3]; 2] {
     let pos = pos.map(f64::from);
     [
@@ -130,7 +111,6 @@ fn anger_box(pos: Pos) -> [[f64; 3]; 2] {
     ]
 }
 
-/// The box around both boxes.
 fn around(a: [[f64; 3]; 2], b: [[f64; 3]; 2]) -> [[f64; 3]; 2] {
     [
         std::array::from_fn(|i| a[0][i].min(b[0][i])),
@@ -142,7 +122,6 @@ fn overlap(a: [[f64; 3]; 2], b: [[f64; 3]; 2]) -> bool {
     (0..3).all(|i| a[0][i] < b[1][i] && b[0][i] < a[1][i])
 }
 
-/// Those within [`SIGHT_RANGE`] of `from`, the nearest first.
 fn nearest_first<T>(from: [f64; 3], those: impl IntoIterator<Item = (T, [f64; 3])>) -> Vec<T> {
     let mut near: Vec<(f64, T)> = those
         .into_iter()
@@ -153,18 +132,14 @@ fn nearest_first<T>(from: [f64; 3], those: impl IntoIterator<Item = (T, [f64; 3]
     near.into_iter().map(|(_, one)| one).collect()
 }
 
-// ---- what waits for the level's tick ----------------------------------------
-
-/// What one level's changed blocks set off at the end of its tick.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Waiting {
-    /// Where ores went by neither a player nor an explosion.
+
     ores: Vec<Pos>,
-    /// Where hellfish netherrack went.
+
     hellfish: Vec<Pos>,
 }
 
-/// Adds `pos` unless there are too many already.
 fn keep(queue: &mut Vec<Pos>, pos: Pos) {
     if queue.len() < QUEUE_KEPT {
         queue.push(pos);
@@ -173,28 +148,24 @@ fn keep(queue: &mut Vec<Pos>, pos: Pos) {
     }
 }
 
-/// The breaks of late, by the id of their level.
 #[derive(Default)]
 struct Breaks {
-    /// How the ore at each position is about to go. A break can still be cancelled, so these
-    /// last only for the tick.
+
     notes: HashMap<(String, Pos), Cause>,
-    /// Kept until the level ticks or closes.
+
     waiting: BTreeMap<String, Waiting>,
 }
 
 impl Breaks {
-    /// Notes that an explosion destroys the ore. False when that is noted already: an ore of
-    /// ours that is also in the tag has the block part twice.
+
     fn exploded(&mut self, level: &str, pos: Pos) -> bool {
         self.notes.insert((level.into(), pos), Cause::Explosion) != Some(Cause::Explosion)
     }
 
-    /// An ore became another block.
     fn ore_changed(&mut self, level: String, pos: Pos) {
         let key = (level, pos);
         match self.notes.get(&key) {
-            // `player_destroyed_block` comes next and takes the note.
+
             Some(Cause::Player { .. }) => {}
             Some(_) => {
                 self.notes.remove(&key);
@@ -207,18 +178,15 @@ impl Breaks {
         keep(&mut self.waiting.entry(level).or_default().hellfish, pos);
     }
 
-    /// Gives out what waits in `level`; the other levels keep theirs.
     fn take(&mut self, level: &str) -> Waiting {
         self.waiting.remove(level).unwrap_or_default()
     }
 
-    /// Ends the server's tick: a break noted in it has happened by now or never will.
     fn end_tick(&mut self) {
         self.notes.clear();
     }
 }
 
-/// Never held while the world is written: that calls these hooks again.
 fn breaks() -> MutexGuard<'static, Breaks> {
     static BREAKS: OnceLock<Mutex<Breaks>> = OnceLock::new();
     BREAKS
@@ -227,8 +195,6 @@ fn breaks() -> MutexGuard<'static, Breaks> {
         .unwrap_or_else(PoisonError::into_inner)
 }
 
-// ---- in the world ----------------------------------------------------------
-
 struct Keys {
     ores: HashSet<BlockKey>,
     hellfish_netherrack: BlockKey,
@@ -236,19 +202,16 @@ struct Keys {
 
 static KEYS: OnceLock<Keys> = OnceLock::new();
 
-/// Whether `block` is one of our ores or, by `in_tag`, acts as one.
 fn is_ore(block: BlockKey, in_tag: impl FnOnce(BlockKey) -> Option<bool>) -> bool {
     KEYS.get().is_some_and(|keys| keys.ores.contains(&block)) || in_tag(block) == Some(true)
 }
 
-/// A draw from the level's random, from 0 to `bound`, not included.
 fn draw(host: &mut dyn ServerHost, level: LevelRef, bound: i32) -> Option<i32> {
     level
         .with_random(host, |random| random.next_int_bound(bound))?
         .ok()
 }
 
-/// Gives each ore around `pos` its chance to be armed.
 fn arm_around(host: &mut dyn ServerHost, level: LevelRef, pos: Pos) {
     for neighbour in neighbours(pos) {
         let Some(block) = level.block(&*host, neighbour) else {
@@ -266,8 +229,6 @@ fn arm_around(host: &mut dyn ServerHost, level: LevelRef, pos: Pos) {
     }
 }
 
-/// Turns the zombified piglins around any of `places` on `miner`, or each on the nearest player
-/// it sees.
 fn anger(host: &mut dyn ServerHost, level: LevelRef, places: &[Pos], miner: Option<LivingRef>) {
     let boxes: Vec<_> = places.iter().copied().map(anger_box).collect();
     let Some([min, max]) = boxes.iter().copied().reduce(around) else {
@@ -295,7 +256,6 @@ fn anger(host: &mut dyn ServerHost, level: LevelRef, places: &[Pos], miner: Opti
     }
 }
 
-/// The nearest player `mob` sees and could hurt.
 fn nearest_seen(host: &dyn Host, level: LevelRef, mob: MobRef) -> Option<LivingRef> {
     let from = mob.entity().position(host)?;
     let players = level
@@ -315,7 +275,6 @@ fn nearest_seen(host: &dyn Host, level: LevelRef, mob: MobRef) -> Option<LivingR
         .find(|player| mob.living().has_line_of_sight(host, player.entity()) == Some(true))
 }
 
-/// Notes on every ore how it is about to go.
 struct Ore;
 
 #[mod_api::horizon_part]
@@ -325,7 +284,7 @@ impl BlockPart for Ore {
         host: &mut dyn ServerHost,
         event: &mut OnDestroyedByPlayerEvent<'_>,
     ) -> Option<bool> {
-        // A machine's fake player is only found as the acting one.
+
         let player = host
             .acting_player()
             .or_else(|| event.player_ref(&*host))?
@@ -361,8 +320,6 @@ impl BlockPart for Ore {
     }
 }
 
-// ---- hooks -----------------------------------------------------------------
-
 pub fn register(r: &mut dyn Registrar, _ctx: &RegistrationContext) {
     let ores: HashSet<BlockKey> = ORES
         .iter()
@@ -378,7 +335,6 @@ pub fn register(r: &mut dyn Registrar, _ctx: &RegistrationContext) {
     });
 }
 
-/// The ore a player mined is gone, in creative too.
 pub fn player_destroyed_block(host: &mut dyn ServerHost, event: &mut PlayerDestroyedBlockEvent) {
     let Some(player) = host.acting_player() else {
         return;
@@ -420,13 +376,12 @@ pub fn block_changed(level: &dyn LevelHost, event: &mut BlockChangedEvent) {
     }
 }
 
-/// Sets off what the changed blocks of `level` left waiting, now that it is the level in place.
 pub fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
     let Some(dimension) = level.dimension().id(&*host) else {
         return;
     };
     let Waiting { mut ores, hellfish } = breaks().take(&dimension);
-    // What was unloaded since then sets nothing off.
+
     for pos in hellfish {
         if level.is_loaded(&*host, pos) {
             hellfish::release(host, level, pos);
@@ -446,19 +401,16 @@ pub fn level_tick(host: &mut dyn ServerHost, level: LevelRef) {
     anger(host, level, &angering, None);
 }
 
-/// Forgets the notes at the end of the server's tick.
 pub fn server_tick(event: &ServerTickEvent<'_>) {
     if matches!(event.phase, ServerTickPhase::ServerTickEnd { .. }) {
         breaks().end_tick();
     }
 }
 
-/// Drops what waits for a tick the closed level will not have.
 pub fn level_unload(event: &LevelUnloadEvent<'_>) {
     breaks().take(event.dimension);
 }
 
-/// Forgets the closed world's breaks.
 pub fn server_stopped() {
     *breaks() = Breaks::default();
 }
@@ -587,7 +539,7 @@ mod tests {
         breaks.hellfish_gone(OVERWORLD.into(), POS);
         assert_eq!(breaks.take(OVERWORLD).hellfish, [POS]);
         assert_eq!(breaks.take(OVERWORLD), Waiting::default());
-        // The end of the server's tick does not take what the Nether has yet to do.
+
         breaks.end_tick();
         let nether = breaks.take(NETHER);
         assert_eq!((nether.ores, nether.hellfish), (vec![POS], vec![POS]));
@@ -611,7 +563,7 @@ mod tests {
         assert!(!breaks.exploded(NETHER, POS));
         breaks.ore_changed(NETHER.into(), POS);
         assert!(breaks.waiting.is_empty());
-        // Another ore put there in the same tick is a new one.
+
         assert!(breaks.exploded(NETHER, POS));
     }
 

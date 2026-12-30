@@ -1,7 +1,3 @@
-//! Rusty Nether Ores on the engine, run by the `nether` crate's rules.
-//!
-//! Each hook only forwards to the module that owns it; the behaviour goes there.
-
 mod armed_ore;
 mod drops;
 mod hazards;
@@ -17,7 +13,7 @@ pub struct NetherOres;
 #[mod_api::horizon_mod]
 impl mod_api::Hooks for NetherOres {
     fn register(&self, r: &mut dyn Registrar, ctx: &RegistrationContext) {
-        // Settings first: the other modules read them.
+
         settings::register(r, ctx);
         drops::register(r, ctx);
         hazards::register(r, ctx);

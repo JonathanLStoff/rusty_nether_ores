@@ -1,8 +1,3 @@
-//! Placing the ores and the hellfish in the Nether (`NetherOresWorldGenHandler#generateNether`).
-//!
-//! The veins are the original's own shape, not `minecraft:ore`'s, which draws one ball fewer and
-//! places nothing at size 2.
-
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use mod_api::feature::RandomSource;
@@ -13,7 +8,6 @@ use mod_api::{
 
 use crate::settings;
 
-/// An ore's veins (`Ores`: its groups per chunk and blocks per group).
 struct Ore {
     name: &'static str,
     veins: u32,
@@ -21,16 +15,14 @@ struct Ore {
     material: Material,
 }
 
-/// Where an ore's material comes from: without it, the ore does not generate.
 enum Material {
     Vanilla,
-    /// Any one of these mods.
+
     Mods(&'static [&'static str]),
 }
 
 use Material::{Mods, Vanilla};
 
-/// No ported mod has the material.
 const NONE: Material = Mods(&[]);
 const TE: &str = "thermal_expansion";
 const IC2: &str = "inrustrialcraft_2";
@@ -46,7 +38,6 @@ const fn ore(name: &'static str, veins: u32, size: u32, material: Material) -> O
     }
 }
 
-/// In the original's order, which is the order they are placed in.
 const ORES: [Ore; 32] = [
     ore("coal", 8, 16, Vanilla),
     ore("diamond", 4, 3, Vanilla),
@@ -95,7 +86,6 @@ impl Ore {
     }
 }
 
-/// Where a vein of the chunk whose lowest corner is `x`, `z` starts.
 fn vein_start(random: &mut dyn RandomSource, [x, z]: [i32; 2]) -> [i32; 3] {
     let heights = settings::VEIN_MAX_Y - settings::VEIN_MIN_Y + 1;
     [
@@ -109,9 +99,6 @@ fn sin(angle: f32) -> f64 {
     strict_math::sin(f64::from(angle))
 }
 
-/// The positions of one vein, each once (`WorldGenNetherOres#func_76484_a`): balls along a
-/// sloping line through `start`, thickest in the middle. Without the original's shift of 8,
-/// which today's chunk corner already has.
 fn vein(random: &mut dyn RandomSource, [x, y, z]: [i32; 3], mut size: u32) -> Vec<[i32; 3]> {
     let angle = random.next_float() * PI;
     let y_from = f64::from(y + random.next_int_bound(3) - 2);
@@ -127,7 +114,7 @@ fn vein(random: &mut dyn RandomSource, [x, y, z]: [i32; 3], mut size: u32) -> Ve
     let reach_z = strict_math::cos(f64::from(angle)) * length / 8.0;
 
     let mut found = Vec::new();
-    // One ball more than the size.
+
     for ball in 0..=size {
         let along = f64::from(ball) / length;
         let center = [
@@ -142,7 +129,7 @@ fn vein(random: &mut dyn RandomSource, [x, y, z]: [i32; 3], mut size: u32) -> Ve
             let high = (center[axis] + radius).floor() as i32;
             low..=high
         };
-        // How far a block's middle is from the ball's, squared, in radii.
+
         let off = |axis: usize, at: i32| ((f64::from(at) + 0.5 - center[axis]) / radius).powi(2);
         for bx in range(0) {
             for by in range(1) {
@@ -159,17 +146,15 @@ fn vein(random: &mut dyn RandomSource, [x, y, z]: [i32; 3], mut size: u32) -> Ve
     found
 }
 
-/// One block's veins in each chunk.
 struct Veins {
     block: BlockKey,
     count: u32,
     size: u32,
 }
 
-/// A feature that places all its veins in the chunk of its origin, at any height.
 struct ChunkVeins {
     veins: Vec<Veins>,
-    /// What the veins may replace (`BlockHellfish#isReplaceableOreGen`).
+
     replaces: [BlockKey; 2],
 }
 
@@ -184,7 +169,7 @@ impl FeatureType for ChunkVeins {
             for _ in 0..veins.count {
                 let start = vein_start(context.random(), [x, z]);
                 for pos in vein(context.random(), start, veins.size) {
-                    // Asked first: a read outside the region would end the feature.
+
                     if context.ensure_can_write(pos)
                         && context
                             .block(pos)
@@ -195,7 +180,7 @@ impl FeatureType for ChunkVeins {
                 }
             }
         }
-        // The original answers true whatever it placed.
+
         Ok(true)
     }
 }
@@ -258,7 +243,6 @@ mod tests {
         }
     }
 
-    /// Draws the same float and double each time, and the highest of each int.
     struct Fixed {
         float: f32,
         double: f64,
@@ -290,7 +274,6 @@ mod tests {
 
     const MOST: f64 = 0.999_999;
 
-    /// The spec's 'Vein shape' table, from a simulation of the original.
     #[test]
     fn blocks_per_vein_match_the_original() {
         let table = [
@@ -319,7 +302,7 @@ mod tests {
 
     #[test]
     fn a_level_vein_is_the_cube_the_formula_gives() {
-        // Along z, its thickest ball 2 across: the 8 blocks that meet at the start.
+
         let mut random = Fixed {
             float: 0.0,
             double: MOST,
@@ -333,7 +316,7 @@ mod tests {
             }
         }
         assert_eq!(vein(&mut random, [10, 64, -20], 8), cube);
-        // At its thinnest no ball reaches the middle of a block.
+
         random.double = 0.0;
         assert_eq!(vein(&mut random, [10, 64, -20], 8), Vec::<[i32; 3]>::new());
     }
@@ -359,7 +342,7 @@ mod tests {
             let blocks = vein(&mut seeded(seed), [100, 64, -100], 16);
             assert_eq!(blocks, vein(&mut seeded(seed), [100, 64, -100], 16));
             for [x, y, z] in blocks {
-                // Never past the ring of chunks a feature may write.
+
                 assert!((x - 100).abs() <= 4 && (y - 64).abs() <= 4 && (z + 100).abs() <= 4);
             }
         }
@@ -421,7 +404,7 @@ mod tests {
             ]
         );
         assert_eq!(added(RC), ["steel", "sulfur", "saltpeter"]);
-        // The other 8 have no ported mod.
+
         assert_eq!(generating(&[TE, IC2, RP2, RC]).len(), 24);
     }
 

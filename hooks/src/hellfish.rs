@@ -1,7 +1,3 @@
-//! The hellfish: a silverfish of the Nether that fire does not hurt, that sets what it bites on
-//! fire, calls others out of hellfish netherrack when hurt and hides in netherrack when idle.
-//! It keeps the goals of its silverfish template, so it does the same with infested stone.
-
 use mod_api::*;
 use std::collections::HashMap;
 use std::f32::consts::PI;
@@ -11,27 +7,24 @@ const KIND: &str = "rusty_nether_ores:hellfish";
 const NETHERRACK: &str = "minecraft:netherrack";
 const HELLFISH_NETHERRACK: &str = "rusty_nether_ores:hellfish_netherrack";
 const TEXTURE: &str = "rusty_nether_ores:entity/hellfish";
-/// The creative tab that has hellfish netherrack; the mod's own does not.
+
 const TAB: &str = "minecraft:building_blocks";
 
-/// Ticks from a hit to the call.
 const CALL_DELAY: u8 = 20;
-/// How far the call reaches, up and down, then to each side.
+
 const CALL_HEIGHT: i32 = 5;
 const CALL_WIDTH: i32 = 10;
-/// Ticks what it bites burns.
+
 const BURN_TICKS: i32 = 60;
-/// It hides in one netherrack of this many it looks at.
+
 const HIDE_CHANCE: i32 = 3;
-/// Ticks without a path to a target out of its reach before it forgets the target. The
-/// original forgets at once, but its paths did not end between two searches as these do.
+
 const FORGET_DELAY: u8 = 20;
-/// The square of the distance from which it bites without needing a path.
+
 const REACH_SQUARED: f64 = 4.0;
-/// How many hellfish are remembered before the ones that are gone are cleared out.
+
 const NOTES_KEPT: usize = 256;
 
-/// The neighbours of a block.
 const NEIGHBOURS: [[i32; 3]; 6] = [
     [0, -1, 0],
     [0, 1, 0],
@@ -41,21 +34,18 @@ const NEIGHBOURS: [[i32; 3]; 6] = [
     [1, 0, 0],
 ];
 
-// ---- its state -------------------------------------------------------------
-
-/// What each hellfish keeps. Only `rolled` is saved, as the original saves no count.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Wire)]
 struct Hellfish {
-    /// Its attributes have been rolled; the game saves the attributes themselves.
+
     rolled: bool,
-    /// Ticks until it calls; 0 when it isn't going to.
+
     call: u8,
-    /// Ticks it has had a target it can neither reach nor find a path to.
+
     lost: u8,
 }
 
 impl Hellfish {
-    /// One tick of the count, `hit` since the last. True on the tick it calls.
+
     fn count(&mut self, hit: bool) -> bool {
         if hit && self.call == 0 {
             self.call = CALL_DELAY;
@@ -67,8 +57,6 @@ impl Hellfish {
         self.call == 0
     }
 
-    /// One tick, `lost` when its target is out of reach with no path to it. True when it
-    /// forgets the target.
     fn forgets(&mut self, lost: bool) -> bool {
         self.lost = if lost { self.lost + 1 } else { 0 };
         if self.lost < FORGET_DELAY {
@@ -101,22 +89,17 @@ static HELLFISH: AttachmentType<Hellfish> = AttachmentType {
     sync: false,
 };
 
-// ---- what its hits tell its next tick --------------------------------------
-
-/// What happened to a hellfish since its last tick. The damage check can only read the world,
-/// so it notes this for the tick, which can write.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Notes {
     hit: bool,
     bitten: Vec<i32>,
 }
 
-/// The hellfish that joined, by entity id.
 #[derive(Default)]
 struct Known(HashMap<i32, Notes>);
 
 impl Known {
-    /// Notes a hit on `victim` by `causing` (0 for none).
+
     fn note(&mut self, victim: i32, causing: i32, damage_type: &str) {
         if starts_call(causing, damage_type)
             && let Some(notes) = self.0.get_mut(&victim)
@@ -140,12 +123,10 @@ fn known() -> MutexGuard<'static, Known> {
         .unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Whether a hit makes a hellfish call: one by an entity, or by magic.
 fn starts_call(causing: i32, damage_type: &str) -> bool {
     causing != 0 || damage_type == "minecraft:magic"
 }
 
-/// The damage types in `#minecraft:is_fire`. The damage check has no way to read the tag.
 fn is_fire(damage_type: &str) -> bool {
     matches!(
         damage_type,
@@ -159,15 +140,10 @@ fn is_fire(damage_type: &str) -> bool {
     )
 }
 
-// ---- calling and hiding ----------------------------------------------------
-
-/// 0, 1, -1, 2, -2 and so on up to `limit`.
 fn offsets(limit: i32) -> impl Iterator<Item = i32> {
     std::iter::once(0).chain((1..=limit).flat_map(|i| [i, -i]))
 }
 
-/// The blocks a call frees, as offsets from the caller, in the order it finds them: through y,
-/// then x, then z. `stops` is asked after each one found.
 fn called(
     mut holds_one: impl FnMut([i32; 3]) -> bool,
     mut stops: impl FnMut() -> bool,
@@ -192,20 +168,16 @@ fn add(a: [i32; 3], b: [i32; 3]) -> [i32; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
-/// Where an idle hellfish at `at` looks for netherrack to hide in.
 fn hiding_place(at: [f64; 3], neighbour: usize) -> [i32; 3] {
     let from = [at[0], at[1] + 0.5, at[2]].map(|c| c.floor() as i32);
     add(from, NEIGHBOURS[neighbour])
 }
 
-/// The movement speed for a roll from 0 to 1. The original's mobs moved at 0.1 times their
-/// speed; here the speed is also the forward input, so the ground speed goes with its square.
 fn speed(roll: f64) -> f64 {
     let original = 0.925 + roll * 0.1;
     (0.1 * original).sqrt()
 }
 
-/// The speed, attack damage and knockback resistance for three rolls from 0 to 1.
 fn attributes(rolls: [f64; 3]) -> [(&'static str, f64); 3] {
     [
         ("minecraft:movement_speed", speed(rolls[0])),
@@ -230,12 +202,6 @@ fn puff(host: &mut dyn ServerHost, level: LevelRef, at: [f64; 3]) {
     }
 }
 
-/// Frees one hellfish, with its puff, at the bottom of the block at `pos`. False when it could
-/// not be made (an unloaded chunk, or a mod that keeps it out).
-///
-/// Needs a [`ServerHost`]. `block_changed` and the block parts' removal hooks are answered from
-/// inside the level's write with a host that only reads: from those, keep the position and call
-/// this from the next hook that has a `ServerHost`.
 pub fn release(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
     let [x, y, z] = pos.map(f64::from);
     let at = [x + 0.5, y, z + 0.5];
@@ -250,8 +216,6 @@ pub fn release(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> boo
     freed
 }
 
-/// Frees the hellfish around `from`. Removing a block frees one, which is the block's own
-/// doing (hazards.rs); the call adds the second.
 fn call(host: &mut dyn ServerHost, level: LevelRef, from: [i32; 3]) {
     let Some(keys) = KEYS.get() else {
         return;
@@ -287,7 +251,6 @@ fn call(host: &mut dyn ServerHost, level: LevelRef, from: [i32; 3]) {
     }
 }
 
-/// An idle hellfish looks at one block beside it, and may hide there.
 fn hide(host: &mut dyn ServerHost, level: LevelRef, entity: EntityRef, at: [f64; 3]) {
     let Some(keys) = KEYS.get() else {
         return;
@@ -306,7 +269,7 @@ fn hide(host: &mut dyn ServerHost, level: LevelRef, entity: EntityRef, at: [f64;
     let Some(state) = host.block_state_default(keys.hellfish_netherrack) else {
         return;
     };
-    // The players see the block, its neighbours are not told.
+
     let flags = BlockUpdateFlags::CLIENTS | BlockUpdateFlags::KNOWN_SHAPE;
     if matches!(level.set_block(host, pos, state, flags), Ok(true)) {
         puff(host, level, at);
@@ -339,7 +302,7 @@ impl EntityPart for HellfishPart {
 
         let notes = known().0.get_mut(&id).map(std::mem::take);
         let notes = notes.unwrap_or_else(|| {
-            // A change of dimension gives it a new id, and no join.
+
             known().0.insert(id, Notes::default());
             Notes::default()
         });
@@ -355,7 +318,6 @@ impl EntityPart for HellfishPart {
             entity.clear_fire(host);
         }
 
-        // Dead or without AI it does nothing of its own.
         let acts = living.alive(&*host) != Some(false) && mob.no_ai(&*host) != Some(true);
         let target = mob.target(&*host);
         let no_path = mob.is_done(&*host) == Some(true);
@@ -396,8 +358,6 @@ impl EntityPart for HellfishPart {
     }
 }
 
-// ---- hooks -----------------------------------------------------------------
-
 pub fn register(r: &mut dyn Registrar, _ctx: &RegistrationContext) {
     let _ = KEYS.set(Keys {
         netherrack: r.block_key(NETHERRACK),
@@ -409,8 +369,6 @@ pub fn register(r: &mut dyn Registrar, _ctx: &RegistrationContext) {
     }
 }
 
-/// Fire does not hurt a hellfish. This is also asked for every hit, a blocked one included,
-/// before it lands, which is when the original starts the call and burns the victim.
 pub fn entity_invulnerability_check(
     level: LevelSide<'_>,
     event: &mut EntityInvulnerabilityCheckEvent<'_>,
@@ -429,14 +387,13 @@ pub fn entity_join_level(host: &mut dyn ServerHost, event: &mut EntityJoinLevelE
     }
     let mut known = known();
     if known.0.len() >= NOTES_KEPT {
-        // One in another level goes too, and is back on its next tick.
+
         known.0.retain(|&id, _| host.entity(id as u32).is_some());
     }
     known.0.insert(event.entity as i32, Notes::default());
     Flow::Continue
 }
 
-/// Puts hellfish netherrack in vanilla's Building Blocks tab.
 pub fn edit_creative_mode_tab_contents(
     host: &dyn Host,
     event: &mut EditCreativeModeTabContentsEvent<'_>,
@@ -450,7 +407,6 @@ pub fn edit_creative_mode_tab_contents(
         .extend(stack.map(|stack| CreativeTabEdit::Append { stack }));
 }
 
-/// The item to append to the creative tab `tab`.
 fn creative_item(tab: &str) -> Option<&'static str> {
     (tab == TAB).then_some(HELLFISH_NETHERRACK)
 }
@@ -463,9 +419,6 @@ pub fn register_entity_renderers(
     event.renderers.register(KIND.into(), Arc::new(look));
 }
 
-// ---- its look --------------------------------------------------------------
-
-/// The body from head to tail: the size of each segment and its place on the texture.
 const BODY: [([f32; 3], [i32; 2]); 7] = [
     ([3.0, 2.0, 2.0], [0, 0]),
     ([4.0, 3.0, 2.0], [0, 4]),
@@ -476,15 +429,12 @@ const BODY: [([f32; 3], [i32; 2]); 7] = [
     ([1.0, 1.0, 2.0], [13, 4]),
 ];
 
-/// The scales over the body: size, place on the texture, the segment each one stands on, and
-/// whether it follows that segment sideways too.
 const SCALES: [([f32; 3], [i32; 2], usize, bool); 3] = [
     ([10.0, 8.0, 3.0], [20, 0], 2, false),
     ([6.0, 4.0, 3.0], [20, 11], 4, true),
     ([6.0, 5.0, 2.0], [20, 18], 1, true),
 ];
 
-/// The ground, in the model's own frame.
 const FEET: f32 = 24.0;
 
 fn segment(i: usize) -> String {
@@ -495,7 +445,6 @@ fn scales(i: usize) -> String {
     format!("layer{i}")
 }
 
-/// The middle of each segment along the body.
 fn places() -> [f32; 7] {
     let mut places = [-3.5; 7];
     for i in 1..7 {
@@ -518,14 +467,13 @@ fn model() -> ModelPart {
         put(segment(i), size, size[2], tex, places[i]);
     }
     for (i, (size, tex, on, _)) in SCALES.into_iter().enumerate() {
-        // The last scales are set back as far as the second ones, though they are thinner.
+
         let depth = if i == 2 { SCALES[1].0[2] } else { size[2] };
         put(scales(i), size, depth, tex, places[on]);
     }
     LayerDefinition::create(mesh, 64, 32).bake_root()
 }
 
-/// How far segment `i` is turned (radians) and shifted sideways (texels) at `age` ticks.
 fn wriggle(i: usize, age: f32) -> (f32, f32) {
     let from_middle = (i as f32 - 2.0).abs();
     let (sin, cos) = (age * 0.9 + i as f32 * 0.15 * PI).sin_cos();
@@ -552,7 +500,6 @@ fn pose(model: &mut ModelPart, age: f32) {
     }
 }
 
-/// How far it has rolled over, in degrees, `death_time` ticks after it died.
 fn death_roll(death_time: f32) -> f32 {
     if death_time <= 0.0 {
         return 0.0;
@@ -587,7 +534,7 @@ impl EntityRenderer for Look {
             draw.translate([0.0, 0.4, 0.0]);
             draw.rotate_about([0.0, 0.0, 1.0], 180.0, [0.0; 3]);
         }
-        // The model's own frame is upside down, with the ground 24 texels below.
+
         draw.scale([1.0, -1.0, -1.0]);
         draw.translate([0.0, -1.501, 0.0]);
         let tint = if living.has_red_overlay {
@@ -607,7 +554,6 @@ impl EntityRenderer for Look {
 mod tests {
     use super::*;
 
-    /// The original's; the game reads it from the entity type file.
     const HELLFISH_HEALTH: f64 = 12.5;
 
     #[test]
@@ -741,7 +687,7 @@ mod tests {
         let file: serde_json::Value = serde_json::from_str(file).unwrap();
         let of = |name: &str| file["attributes"][name].as_f64();
         assert_eq!(of("minecraft:max_health"), Some(HELLFISH_HEALTH));
-        // The file has the middle roll, to three places.
+
         let middle = of("minecraft:movement_speed").unwrap();
         assert!((middle - speed(0.5)).abs() < 5e-4);
     }

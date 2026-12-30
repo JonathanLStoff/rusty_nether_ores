@@ -1,6 +1,3 @@
-//! The armed ore: an ore about to explode. An unseen entity at the ore's centre that waits
-//! out its fuse, then explodes if the ore is still there.
-
 use crate::settings::EXPLOSION_POWER;
 use mod_api::*;
 use std::sync::{Arc, OnceLock};
@@ -8,17 +5,15 @@ use std::sync::{Arc, OnceLock};
 const PATH: &str = "armed_ore";
 const KIND: &str = "rusty_nether_ores:armed_ore";
 
-/// Ticks the ore waits before the one it explodes on.
 const FUSE: i8 = 80;
-/// The original's tracking range of 80 blocks.
+
 const TRACKING_CHUNKS: i32 = 5;
 const UPDATE_INTERVAL: i32 = 5;
 
-/// What an armed ore saves.
 #[derive(Clone, Debug, PartialEq, Eq, Wire)]
 struct Armed {
     fuse: i8,
-    /// The id of the block it was made for; without one it never explodes.
+
     target: Option<String>,
 }
 
@@ -27,12 +22,10 @@ impl Armed {
         Self { fuse: FUSE, target }
     }
 
-    /// Whether `block`, the one at its position now, is the block it was made for.
     fn holds(&self, block: Option<&str>) -> bool {
         self.target.is_some() && self.target.as_deref() == block
     }
 
-    /// One tick, with `block` the one at its position now.
     fn tick(&mut self, block: Option<&str>) -> Step {
         let there = self.holds(block);
         if self.fuse <= 0 {
@@ -120,7 +113,7 @@ impl EntityPart for ArmedOre {
             Ok(Step::End { explode }) => {
                 entity.discard(host);
                 if explode {
-                    // `Block` breaks blocks whatever the mob griefing rule says.
+
                     let blast = level.explode(
                         host,
                         None,
@@ -143,7 +136,6 @@ impl EntityPart for ArmedOre {
     }
 }
 
-/// The original draws nothing for it.
 struct Unseen;
 
 impl EntityRenderer for Unseen {
@@ -185,9 +177,6 @@ pub fn register_entity_renderers(
     event.renderers.register(KIND.into(), Arc::new(Unseen));
 }
 
-/// Arms the block at `pos`: it explodes on its 81st tick from now if it is still the same
-/// block. The sound, the chance and which blocks may be armed are the caller's. False, with
-/// nothing armed, where there is no block or the entity could not be made.
 pub fn arm(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
     let Some(target) = block_id(&*host, level, pos) else {
         return false;
@@ -206,7 +195,6 @@ pub fn arm(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
     true
 }
 
-/// The id of the block at `pos`; none for air or a place that isn't loaded.
 fn block_id(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<String> {
     let id = level.block(host, pos)?.id(host);
     (!matches!(
@@ -226,7 +214,6 @@ mod tests {
         Armed::new(Some(ORE.into()))
     }
 
-    /// The tick it ends on, counted from 1, and whether it exploded.
     fn end(mut armed: Armed, block: impl Fn(u32) -> Option<&'static str>) -> (u32, bool) {
         for tick in 1..=200 {
             if let Step::End { explode } = armed.tick(block(tick)) {
