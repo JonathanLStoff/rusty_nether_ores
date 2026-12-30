@@ -1,0 +1,11 @@
+name = "Rusty Nether Ores"
+summary = "Nether-exclusive ore veins that yield double ingots, anger nearby piglins, and can detonate when mined, built for Horizon 26.4.1."
+description = """
+# Rusty Nether Ores
+
+Nether-exclusive ore veins that yield double ingots, anger nearby piglins, and can detonate when mined, built for Horizon 26.4.1.
+
+Built in Rust for Horizon (26.4.1) with original newly created assets. Inspired by classic **Nether Ores** by skyboy026 / PowerCrystals.
+"""
+authors = ["Jonathan Stoff (@JonathanLStoff)"]
+license = "MIT"
