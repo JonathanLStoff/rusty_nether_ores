@@ -2,7 +2,7 @@
 
 id = "rusty_nether_ores"
 name = "Rusty Nether Ores"
-version = "0.1.2"
+version = "0.1.3"
 description = "Ores in the Nether that explode when mined and anger nearby pigmen, as in Nether Ores."
 authors = ["Jonathan Stoff (@JonathanLStoff)", "Taylor Gratzer (@Nickardson)", "Rekkit Contributors"]
 api = "0.2"
