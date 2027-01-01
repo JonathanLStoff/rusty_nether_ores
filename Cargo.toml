@@ -1,6 +1,6 @@
 [package]
 name = "rusty_nether_ores"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 authors = ["Jonathan Stoff (@JonathanLStoff)", "Taylor Gratzer (@Nickardson)", "Rekkit Contributors"]
 description = "Rusty Nether Ores: ores in the Nether that explode and anger pigmen, for Rekkit."
