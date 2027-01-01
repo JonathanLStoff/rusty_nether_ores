@@ -3,7 +3,7 @@ name = "rekkit-rusty_nether_ores-hooks"
 version = "0.1.0"
 edition = "2024"
 publish = false
-authors = ["Jonathan Stoff (@JonathanLStoff)", "Taylor Gratzer (@Nickardson)"]
+authors = ["Jonathan Stoff (@JonathanLStoff)", "Taylor Gratzer (@Nickardson)", "Rekkit Contributors"]
 repository = "https://github.com/JonathanLStoff/rusty_nether_ores"
 
 [lib]

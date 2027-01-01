@@ -1,11 +1,12 @@
+# Horizon Mod Registry Page Metadata (docs/api/mod-index.md)
+# Used by horizon-rust/horizon-mods CI when indexing GitHub releases.
+
 name = "Rusty Nether Ores"
-summary = "Nether-exclusive ore veins that yield double ingots, anger nearby piglins, and can detonate when mined, built for Horizon 26.4.1."
+summary = "Ores in the Nether that explode when mined and anger nearby pigmen."
 description = """
 # Rusty Nether Ores
 
-Nether-exclusive ore veins that yield double ingots, anger nearby piglins, and can detonate when mined, built for Horizon 26.4.1.
-
-Built in Rust for Horizon (26.4.1) with original newly created assets. Inspired by classic **Nether Ores** by skyboy026 / PowerCrystals.
+Ores in the Nether that explode when mined and anger nearby pigmen.
 """
-authors = ["Jonathan Stoff (@JonathanLStoff)"]
+authors = ["Jonathan Stoff (@JonathanLStoff)", "Taylor Gratzer (@Nickardson)", "Rekkit Contributors"]
 license = "MIT"

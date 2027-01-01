@@ -1,8 +1,6 @@
 # Rusty Nether Ores
 
-Nether-exclusive ore veins that yield double ingots, anger nearby piglins, and can detonate when mined, built for Horizon 26.4.1.
-
-Built in Rust for **[Horizon](https://github.com/horizon-rust/horizon)** (Minecraft 26.4.1) with newly created original textures and assets. Inspired by classic **Nether Ores** by skyboy026 / PowerCrystals.
+Ores in the Nether that explode when mined and anger nearby pigmen.
 
 ## Screenshots
 
@@ -11,10 +9,15 @@ Built in Rust for **[Horizon](https://github.com/horizon-rust/horizon)** (Minecr
 
 ## Installing
 
-1. Download the latest `.hmod` from [Releases](https://github.com/JonathanLStoff/rusty_nether_ores/releases/latest).
-2. Place the `.hmod` file into your `horizon-native-mods/` folder.
-3. Build native mods in the [Horizon](https://github.com/horizon-rust/horizon) launcher (**Settings > Native mods**) and launch.
+Install `rusty_nether_ores` from the **Horizon Launcher** Mods browser or download the latest `.hmod` release from [Releases](https://github.com/JonathanLStoff/rusty_nether_ores/releases/latest) and place it in `horizon-native-mods/`.
+
+## Contributors
+
+- **Jonathan Stoff** ([@JonathanLStoff](https://github.com/JonathanLStoff))
+- **Taylor Gratzer** ([@Nickardson](https://github.com/Nickardson))
+
+See [CONTRIBUTORS.md](CONTRIBUTORS.md) for full credits.
 
 ## License
 
-Distributed under MIT. See [LICENSE](LICENSE).
+Distributed under `MIT`. See [LICENSE](LICENSE).
