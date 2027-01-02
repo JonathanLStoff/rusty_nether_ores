@@ -4,8 +4,11 @@ Ores in the Nether that explode when mined and anger nearby pigmen.
 
 ## Screenshots
 
-![01_nether_ores_showcase](screenshots/01_nether_ores_showcase.png)
-![02_creative_inventory](screenshots/02_creative_inventory.png)
+![Ore wall](screenshots/01_ore_wall.jpg)
+![Ore room](screenshots/02_ore_room.jpg)
+![Ore close up](screenshots/03_ore_close_up.jpg)
+![Nether gold](screenshots/04_nether_gold.jpg)
+![Nether copper](screenshots/05_nether_copper.jpg)
 
 ## Installing
 
